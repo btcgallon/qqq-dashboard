@@ -2512,6 +2512,19 @@ async function refreshExternalNow(force) {
   const snapTs = snap && snap.ts ? Date.parse(snap.ts) || 0 : 0;
   const snapFresh = !!(snap && snap.vals && snapTs && Date.now() - snapTs < 3 * 24 * 3600 * 1000);
 
+  // 快照够新就直接用，不再等 jina 的慢超时（手机上首屏更快）
+  if (snapFresh && !force) {
+    const v = {};
+    for (const [k, x] of Object.entries(snap.vals)) if (x != null && isFinite(x)) v[k] = x;
+    state.ext = v;
+    state.extTs = snapTs;
+    state.extFailed = [];
+    try { store.set("qqq-dash-ext", JSON.stringify({ ts: snapTs, vals: v, failed: [] })); } catch (e) { /* ignore */ }
+    renderExtStatus();
+    if (state.metrics) renderSignal(state.metrics);
+    return;
+  }
+
   state.extBusy = true;
   renderExtStatus();
   const vals = Object.assign({}, (cache && cache.vals) || {});
