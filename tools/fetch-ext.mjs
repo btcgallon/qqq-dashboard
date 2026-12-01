@@ -140,7 +140,8 @@ const SOURCES = [
     }
   },
   {
-    key: "hyoas", label: "HY OAS",
+    // FRED 对云端 IP 返 403；不要走 jina——匿名请求会把整域封得更久
+    key: "hyoas", label: "HY OAS", noJina: true,
     urls: ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2&cosd=2025-01-01"],
     parse: raw => {
       const r = fredLastCsv(raw) || fredLast(raw);
@@ -148,7 +149,7 @@ const SOURCES = [
     }
   },
   {
-    key: "liquidity", label: "流动性 SOFR−IORB",
+    key: "liquidity", label: "流动性 SOFR−IORB", noJina: true,
     urls: ["https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR&cosd=2025-01-01",
       "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IORB&cosd=2025-01-01"],
     parse: ts => {
@@ -163,7 +164,7 @@ const out = { ts: new Date().toISOString(), vals: {}, errors: {} };
 await Promise.allSettled(SOURCES.map(async s => {
   try {
     const texts = [];
-    for (const u of s.urls) texts.push(await getAny(u));
+    for (const u of s.urls) texts.push(s.noJina ? await get(u) : await getAny(u));
     const v = s.parse(texts.length === 1 ? texts[0] : texts);
     if (v != null && isFinite(v)) out.vals[s.key] = v;
     else out.errors[s.key] = "解析不到值";
