@@ -5,10 +5,11 @@ on:
     branches: [main]
   schedule:
     - cron: "*/30 * * * *"   # 每 30 分钟抓一次外部指标并重新发布
+    - cron: "0 3 * * 1"      # 每周一次心跳，防止 GitHub 60 天无活动自动停掉定时任务
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -44,3 +45,13 @@ jobs:
           path: _site
       - uses: actions/deploy-pages@v4
         id: deployment
+
+      - name: Weekly heartbeat
+        if: github.event.schedule == '0 3 * * 1'
+        run: |
+          date -u +%FT%TZ > data/heartbeat.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/heartbeat.txt
+          git commit -m "chore: heartbeat [skip ci]" || exit 0
+          git push
