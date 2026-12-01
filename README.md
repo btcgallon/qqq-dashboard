@@ -572,7 +572,7 @@ TICKER=NVDA WAIT=16000 node tools/inspect.mjs 1400 900 x.png clipid holdBody  # 
 地址：**<https://btcgallon.github.io/qqq-dashboard/>**
 
 - **部署**：不再用 Pages 的 legacy 静态发布，改成 `.github/workflows/pages.yml` —— 每次 push 和每 30 分钟自动跑一次 `node tools/fetch-ext.mjs`，抓完 8 个外部源后生成 `data/ext.json`，和 `index.html` 一起发布。
-- **外部指标**：公网版没有本机中继，页面在 `*.github.io` 下会先读同源 `data/ext.json` 并立即生效。目前 **6/8 项自动**：席勒 CAPE、巴菲特指标、CNN 恐惧贪婪、美债 10Y、AAII 多空差、CBOE Put/Call；**HY OAS 和 SOFR−IORB** 因为 FRED 对云端 IP 返回 403、jina 阅读器也临时封了该域名，暂时退回手填值。其余 3 项（NAAIM、加息预期、盈利预期）本来就没有免费公开接口，仍需手填。
+- **外部指标**：公网版没有本机中继，页面在 `*.github.io` 下会先读同源 `data/ext.json` 并立即生效。目前 **6/8 项自动**：席勒 CAPE、巴菲特指标、CNN 恐惧贪婪、美债 10Y、AAII 多空差、CBOE Put/Call；**HY OAS 和 SOFR−IORB** 因为 FRED 对云端 IP 返回 403 / 超时、jina 阅读器也封了该域名（匿名访问会越封越久，已改为不再走 jina），暂时退回手填值。其余 3 项（NAAIM、加息预期、盈利预期）本来就没有免费公开接口，仍需手填。
 - **行情与 K 线**：仍然走东方财富 JSONP，手机浏览器直连；东财连不上时显示内嵌的离线快照，并明确标注快照日期。
 - **设置不同步**：总预算、四档价、第 1 批执行日、持仓、记一笔、达人观点都存在浏览器 `localStorage`，**每台设备各一份**，手机和电脑不会互相同步。
 - **安全**：仓库是公开的，页面本身不含 Key、不含账户信息；但你把个人持仓/备注填在页面上只存在本机，不会上传。
