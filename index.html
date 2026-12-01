@@ -2295,6 +2295,9 @@ const IND_HELP = {
    --------------------------------------------------------- */
 const EXT_TTL = 6 * 3600 * 1000;
 const EXT_PROXY = "https://r.jina.ai/";
+// 公网版（GitHub Pages）没有本机中继，读 Actions 每 30 分钟生成的同源快照
+const EXT_SNAPSHOT = "data/ext.json";
+const EXT_SNAPSHOT_FIRST = /\.github\.io$/i.test(location.hostname);
 
 function fredLast(t) {
   // 两种形态都认：jina 转出的 markdown「| 2026-11-09 | 3.34 |」、FRED 原文「2026-11-09   3.34」
@@ -2498,13 +2501,32 @@ async function refreshExternalNow(force) {
     return;
   }
 
+  // 公网版：先读同源快照，抓到就跳过慢网络（jina 在国内多半打不开）
+  let snap = null;
+  if (EXT_SNAPSHOT_FIRST) {
+    try {
+      const r = await fetch(EXT_SNAPSHOT, { cache: "no-store" });
+      if (r.ok) snap = await r.json();
+    } catch (e) { snap = null; }
+  }
+  const snapTs = snap && snap.ts ? Date.parse(snap.ts) || 0 : 0;
+  const snapFresh = !!(snap && snap.vals && snapTs && Date.now() - snapTs < 3 * 24 * 3600 * 1000);
+
   state.extBusy = true;
   renderExtStatus();
   const vals = Object.assign({}, (cache && cache.vals) || {});
+  if (snapFresh) {
+    for (const [k, v] of Object.entries(snap.vals)) {
+      if (v != null && isFinite(v)) vals[k] = v;
+    }
+    if (!cache || !cache.ts || cache.ts < snapTs) state.extTs = snapTs;
+  }
+  let usedLive = false;
   const failed = [];
 
   try {
     await Promise.all(EXT_SOURCES.map(async s => {
+      if (snapFresh && snap.vals[s.key] != null) return;   // 快照已有，别再等网络
       const texts = [];
       for (const u of s.urls) {
         let t = null;
@@ -2523,7 +2545,7 @@ async function refreshExternalNow(force) {
         // 单地址的源 parse 收字符串，多地址的（流动性）收数组
         try { v = s.parse(texts.length === 1 ? texts[0] : texts); } catch (e) { v = null; }
       }
-      if (v != null && isFinite(v)) vals[s.key] = v;
+      if (v != null && isFinite(v)) { vals[s.key] = v; usedLive = true; }
       else if (vals[s.key] == null) failed.push(s.key);  // 旧值还在就别报失败
     }));
   } catch (e) {
@@ -2533,7 +2555,7 @@ async function refreshExternalNow(force) {
   }
 
   state.ext = vals;
-  state.extTs = Date.now();
+  state.extTs = usedLive ? Date.now() : (state.extTs || snapTs || Date.now());
   state.extFailed = failed;
   state.extBusy = false;
   try {
@@ -2571,9 +2593,11 @@ function renderExtStatus() {
   const blocked = miss.length > 0 && jinaGot === 0;
   hint.hidden = !blocked || state.extBusy;
   if (!hint.hidden) {
-    hint.textContent = EXT_RELAY
-      ? "打不开 r.jina.ai（它要经代理才能访问）。请确认 Clash 已启动、127.0.0.1:7890 可用，然后点「刷新外部数据」；凑不齐就先用下面的手填值。"
-      : "这 6 项要走 r.jina.ai，双击打开时浏览器直连不了。两种办法任选：① 双击 serve-dashboard.bat（最小化别关），本页会自动连 127.0.0.1:8791 的本机中继，由它经 Clash 抓取；② 开 Clash 的系统代理/TUN 后刷新本页。凑不齐就先用下面的手填值。";
+    hint.textContent = EXT_SNAPSHOT_FIRST
+      ? "公网版读的是每 30 分钟更新的数据快照；个别源这次没抓到，先用下面的手填值，过一会儿点「刷新外部数据」再试。"
+      : EXT_RELAY
+        ? "打不开 r.jina.ai（它要经代理才能访问）。请确认 Clash 已启动、127.0.0.1:7890 可用，然后点「刷新外部数据」；凑不齐就先用下面的手填值。"
+        : "这 6 项要走 r.jina.ai，双击打开时浏览器直连不了。两种办法任选：① 双击 serve-dashboard.bat（最小化别关），本页会自动连 127.0.0.1:8791 的本机中继，由它经 Clash 抓取；② 开 Clash 的系统代理/TUN 后刷新本页。凑不齐就先用下面的手填值。";
   }
 }
 
